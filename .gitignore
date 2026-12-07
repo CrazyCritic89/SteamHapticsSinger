@@ -1,2 +1,10 @@
-steam-haptics-singer 
+steam-haptics-singer
+steam-haptics-singer.exe
+steam-haptics-singer-gui
+steam-haptics-singer-gui.exe
 *.mid
+/build/
+/build-gui/
+/cmake-build-*/
+/vcpkg_installed/
+/imgui/

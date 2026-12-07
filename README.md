@@ -81,19 +81,36 @@ NOTE: For Steam Controller (2015), make sure the BLE firmware is NOT installed.
 3. Type `steam-haptics-singer.exe [name of your midi file]` to run
 4. Enjoy!
 
+### Graphical interface
+
+`steam-haptics-singer-gui` is a single standalone file (no DLLs, no extra folders, it can be moved or copied anywhere). It has every option of the command line:
+
+1. Turn on your Steam Controller (2015 or 2026) or Steam Deck, the detected device is shown in the top right corner
+2. Choose a MIDI file with "Browse..." (opens the file picker of your system) or drop it in the window
+3. Adjust the options if needed and press "START PLAYBACK"
+
+On Linux, the file picker needs `zenity` or `kdialog`. You can always drop the file in the window instead.
+
 ### Where can I find midi songs?
 
 Songs ready to play can be found in the original guy's [personal collection](https://mega.nz/#F!BWpEWKzB!r7WPw5bZ_domN4pk-FJsjg) (as he called it). Otherwise, you can just try a MIDI and see what happens (most of the time it won't work well).
 
 ### Usage from command prompt:
-	Usage: steam-haptics-singer [-p] [-y] [-d DEBUG_LEVEL] [-i INTERVAL] MIDI_FILE
+```text
+Usage: steam-haptics-singer [-lMODIFIER] [-rMODIFIER] [-nMODIFIER] [-mMODIFIER] [-iINTERVAL] [-dDEBUG_LEVEL] [-p] [-v] [-u] [-t] [-s] MIDI_FILE
 
-	  -i INTERVAL		Player sleep interval (in microseconds). Lower generally means better song fidelity, but higher cpu usage, and at some point going lower won't improve any more. Default value is 10000
-	  -d DEBUG_LEVEL	Libusb debug level. Default is 0, no debug output. max is 4, max verbosity output
-	  -p	Repeat song, plays again after ending
-	  -e 	Direct velocity to gain control, the MIDI file will set the gain"
-	  -t	(Steam Controller 2026 Only) Limit to only two channels"
-	  -s	(Steam Controller 2026 Only) Swap rumble and trackpad channels"
+  -lMODIFIER        Left trackpad gain modifier (-64 to 63)
+  -rMODIFIER        Right trackpad gain modifier (-64 to 63)
+  -nMODIFIER        Left rumble gain modifier (-64 to 63)
+  -mMODIFIER        Right rumble gain modifier (-64 to 63)
+  -iINTERVAL        Player sleep interval in microseconds (1 to 1000000, default 10000)
+  -dDEBUG_LEVEL     Libusb debug level (0 to 4, default 0)
+  -p                Repeat song
+  -v                Use MIDI velocity to control gain
+  -u                Disable gain curves
+  -t                (Steam Controller 2026 only) Limit to two channels
+  -s                (Steam Controller 2026 only) Swap rumble and trackpad channels
+```
 
 ### MIDI files tips:
 
@@ -113,12 +130,54 @@ You will need libusb(-dev), hidapi-hidraw, and pkgconf. If you have them, just t
 
 For Windows, it can be built with MSYS2 though you will need to change "hidapi-hidraw" to just "hidapi" in the Makefile.
 
+The terminal build is unchanged and stays available with `make`.
+
+### Graphical interface
+
+The interface is built with CMake and also builds the terminal program (`steam-haptics-singer`). The interface executable already contains the player, so it is the only file needed to use it. CMake downloads the pinned [Dear ImGui](https://github.com/ocornut/imgui) source when it is not already present.
+
+#### On Windows
+
+You will need Visual Studio (C++ workload), CMake and [vcpkg](https://github.com/microsoft/vcpkg) (the one that comes with Visual Studio works). Everything is linked statically, so the result has no DLL to carry around:
+
+```powershell
+cmake -S . -B build-gui -DCMAKE_TOOLCHAIN_FILE="C:\Program Files\Microsoft Visual Studio\2022\Community\VC\vcpkg\scripts\buildsystems\vcpkg.cmake"
+cmake --build build-gui --config Release
+```
+
+The executable is `build-gui\Release\steam-haptics-singer-gui.exe`.
+
+#### On Linux
+
+```sh
+sudo apt install build-essential cmake pkgconf libusb-1.0-0-dev libhidapi-dev libglfw3-dev zenity
+cmake -S . -B build-gui
+cmake --build build-gui
+```
+
+#### On macOS
+
+```sh
+brew install cmake pkgconf libusb hidapi glfw
+cmake -S . -B build-gui
+cmake --build build-gui
+```
+
+The executable is `build-gui/steam-haptics-singer-gui`.
+
 ### For a guide:
 	git clone -b master https://github.com/CrazyCritic89/SteamHapticsSinger.git
 	cd SteamHapticsSinger
 	make
 
 ## Changelog
+
+[v1.12.0]
+* Added a graphical interface (`steam-haptics-singer-gui`) with every command line option, a Steam-like look, and a display of the detected controller
+* The interface is a single standalone file: it contains the player and has no DLL to carry around
+* MIDI files can be chosen with the file picker of your system or dropped in the window
+* Added a CMake build for Windows, macOS, and Linux (Windows dependencies come from the included `vcpkg.json`), the `make` build for the terminal is unchanged
+* The player now builds with MSVC without changing `main.cpp` (small replacement headers in `compat/` provide `getopt`, `usleep` and `sleep`), and `MidiFile_load` takes a `const char*`
 
 [v1.11.3]
 * Cleaned up enumeration code for finding Steam Controller (2026)
