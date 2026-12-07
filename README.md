@@ -57,7 +57,7 @@
 
 This project aims to be a continuation of SteamControllerSinger (forked from [Roboron3042's fork](https://github.com/Roboron3042/SteamControllerSinger), originally by [Pila](https://gitlab.com/Pilatomic/SteamControllerSinger)) by fixing issues, adding features, and, most notably, Steam Deck and Steam Controller (2026) support.
 
-I have made a small [Discord server](https://discord.gg/TWpvAxX5GW) for sharing MIDI files and updates easier for anyone interested.
+I have made a small [Discord server](https://discord.gg/hhNNAGfcrA) for sharing MIDI files and updates easier for anyone interested.
 
 NOTE: For Steam Controller (2015), make sure the BLE firmware is NOT installed.
 
@@ -88,8 +88,6 @@ NOTE: For Steam Controller (2015), make sure the BLE firmware is NOT installed.
 1. Turn on your Steam Controller (2015 or 2026) or Steam Deck, the detected device is shown in the top right corner
 2. Choose a MIDI file with "Browse..." (opens the file picker of your system) or drop it in the window
 3. Adjust the options if needed and press "START PLAYBACK"
-
-The gain curves are built into the interface. To use your own, put a `gaincurve` folder next to the executable.
 
 On Linux, the file picker needs `zenity` or `kdialog`. You can always drop the file in the window instead.
 
@@ -176,11 +174,10 @@ The executable is `build-gui/steam-haptics-singer-gui`.
 
 [v1.12.0]
 * Added a graphical interface (`steam-haptics-singer-gui`) with every command line option, a Steam-like look, and a display of the detected controller
-* The interface is a single standalone file: it contains the player, the gain curves, and has no DLL to carry around
+* The interface is a single standalone file: it contains the player and has no DLL to carry around
 * MIDI files can be chosen with the file picker of your system or dropped in the window
 * Added a CMake build for Windows, macOS, and Linux (Windows dependencies come from the included `vcpkg.json`), the `make` build for the terminal is unchanged
-* Gain curves are now read as numbers (they were read character by character), and the Steam Deck curve is read into the Steam Deck table
-* Fixed compilation errors (gain curve names, a missing semicolon, `MidiFile_load` taking a `const char*`) and made `main.cpp` compile with MSVC
+* The player now builds with MSVC without changing `main.cpp` (small replacement headers in `compat/` provide `getopt`, `usleep` and `sleep`), and `MidiFile_load` takes a `const char*`
 
 [v1.11.3]
 * Cleaned up enumeration code for finding Steam Controller (2026)

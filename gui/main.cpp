@@ -97,6 +97,7 @@ static bool isSupportedProduct(uint16_t productId){
 		case 0x1205:
 		case 0x1302:
 		case 0x1304:
+		case 0x1305:
 			return true;
 		default:
 			return false;
@@ -111,6 +112,7 @@ static const char* controllerName(uint16_t productId){
 		case 0x1205: return "Steam Deck";
 		case 0x1302: return "Steam Controller (2026)";
 		case 0x1304: return "Steam Puck";
+		case 0x1305: return "Steam Machine";
 		default: return "Valve device";
 	}
 }

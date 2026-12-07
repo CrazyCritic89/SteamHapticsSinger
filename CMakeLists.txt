@@ -109,12 +109,27 @@ if(NOT EXISTS "${IMGUI_DIR}/imgui.cpp")
 	set(IMGUI_DIR "${imgui_SOURCE_DIR}")
 endif()
 
-add_executable(steam-haptics-singer
+#The player sources, the only place to update when the player gets new files
+set(PLAYER_SOURCES
 	main.cpp
 	midifile/midifile.c
 )
-target_include_directories(steam-haptics-singer PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
-target_link_libraries(steam-haptics-singer PRIVATE ${HIDAPI_TARGET} ${LIBUSB_TARGET} Threads::Threads)
+
+#The player expects <hidapi.h> and, with MSVC, the small POSIX headers of compat/
+find_path(HIDAPI_INCLUDE_DIR NAMES hidapi.h PATH_SUFFIXES hidapi)
+function(configure_player target)
+	target_include_directories(${target} PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
+	if(HIDAPI_INCLUDE_DIR)
+		target_include_directories(${target} PRIVATE ${HIDAPI_INCLUDE_DIR})
+	endif()
+	if(MSVC)
+		target_include_directories(${target} BEFORE PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/compat)
+	endif()
+	target_link_libraries(${target} PRIVATE ${HIDAPI_TARGET} ${LIBUSB_TARGET} Threads::Threads)
+endfunction()
+
+add_executable(steam-haptics-singer ${PLAYER_SOURCES})
+configure_player(steam-haptics-singer)
 
 add_library(steam-haptics-singer-imgui STATIC
 	${IMGUI_DIR}/imgui.cpp
@@ -128,32 +143,10 @@ add_library(steam-haptics-singer-imgui STATIC
 target_include_directories(steam-haptics-singer-imgui PUBLIC ${IMGUI_DIR})
 target_link_libraries(steam-haptics-singer-imgui PUBLIC ${GLFW_TARGET} OpenGL::GL)
 
-#The gain curves are built into the GUI, a gaincurve folder next to the executable still takes priority
-foreach(curve JUPITER TRITON_RUMBLE TRITON_TRACKPADS)
-	if(curve STREQUAL "JUPITER")
-		set(curveFile "Jupiter.txt")
-	elseif(curve STREQUAL "TRITON_RUMBLE")
-		set(curveFile "Triton_Rumble.txt")
-	else()
-		set(curveFile "Triton_Trackpads.txt")
-	endif()
-	file(READ "${CMAKE_CURRENT_SOURCE_DIR}/gaincurve/${curveFile}" GAIN_CURVE_${curve})
-	string(REGEX REPLACE "[ \t\r\n]" "" GAIN_CURVE_${curve} "${GAIN_CURVE_${curve}}")
-	set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/gaincurve/${curveFile}")
-endforeach()
-configure_file(gui/gain_curves.h.in "${CMAKE_CURRENT_BINARY_DIR}/gain_curves.h" @ONLY)
-
 #The player is compiled a second time with a different entry point so the GUI can carry it
-add_library(steam-haptics-singer-player OBJECT
-	main.cpp
-	midifile/midifile.c
-)
-target_compile_definitions(steam-haptics-singer-player PRIVATE
-	STEAM_HAPTICS_EMBEDDED_GAIN_CURVES
-	main=steam_haptics_singer_main
-)
-target_include_directories(steam-haptics-singer-player PRIVATE ${CMAKE_CURRENT_SOURCE_DIR} ${CMAKE_CURRENT_BINARY_DIR})
-target_link_libraries(steam-haptics-singer-player PRIVATE ${HIDAPI_TARGET} ${LIBUSB_TARGET})
+add_library(steam-haptics-singer-player OBJECT ${PLAYER_SOURCES})
+target_compile_definitions(steam-haptics-singer-player PRIVATE main=steam_haptics_singer_main)
+configure_player(steam-haptics-singer-player)
 
 if(WIN32)
 	file(TO_CMAKE_PATH "${CMAKE_CURRENT_SOURCE_DIR}/Assets/steam_haptics_singer.ico" APP_ICON_RESOURCE_PATH)
@@ -184,11 +177,4 @@ if(APPLE)
 	target_sources(steam-haptics-singer-gui PRIVATE gui/mac_platform.mm)
 	target_link_libraries(steam-haptics-singer-gui PRIVATE ${APPKIT_FRAMEWORK})
 endif()
-
-#The terminal player reads gaincurve/ from its working directory
-add_custom_command(TARGET steam-haptics-singer POST_BUILD
-	COMMAND ${CMAKE_COMMAND} -E copy_directory
-		"${CMAKE_CURRENT_SOURCE_DIR}/gaincurve"
-		"$<TARGET_FILE_DIR:steam-haptics-singer>/gaincurve"
-)
 

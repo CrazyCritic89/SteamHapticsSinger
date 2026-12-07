@@ -1,6 +1,7 @@
 #pragma once
 
-//Minimal replacements for the POSIX functions used by main.cpp that MSVC does not provide
+//Replacement for <unistd.h> used by MSVC builds through the include path of CMake:
+//minimal getopt, usleep and sleep, only what main.cpp needs
 
 #include <chrono>
 #include <cstring>
