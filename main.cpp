@@ -3,16 +3,34 @@
 #include <chrono>
 #include <cstring>
 
-#include <stdint-gcc.h>
-#include <unistd.h>
+#include <sstream>
 #include <stdint.h>
+
+#ifdef _MSC_VER
+#include "compat/msvc_posix.h"
+#else
+#include <unistd.h>
+#endif
 
 #include <signal.h>
 #include <stdio.h>
 
+#if __has_include(<hidapi/hidapi.h>)
+#include <hidapi/hidapi.h>
+#else
 #include <hidapi.h>
+#endif
 #include <libusb.h>
 #include "midifile/midifile.h"
+
+//The GUI build carries the gain curves inside the executable
+#ifdef STEAM_HAPTICS_EMBEDDED_GAIN_CURVES
+#include "gain_curves.h"
+#else
+#define GAIN_CURVE_JUPITER			NULL
+#define GAIN_CURVE_TRITON_RUMBLE	NULL
+#define GAIN_CURVE_TRITON_TRACKPADS	NULL
+#endif
 
 #define STEAM_CONTROLLER_MAGIC_PERIOD_RATIO 495483.0
 #define CHANNEL_COUNT					   4
@@ -72,6 +90,27 @@ struct SteamControllerInfos{
 };
 
 SteamControllerInfos steamController1;
+
+//Reads 128 comma separated gain values from a file, or from the copy built into the executable if there is no file
+bool loadGainCurve(const char* path, const char* builtIn, int8_t* curve) {
+	std::ifstream file(path);
+	std::istringstream embedded;
+	std::istream* stream = &file;
+	if(!file) {
+		if(builtIn == NULL) return false;
+		embedded.str(builtIn);
+		stream = &embedded;
+	}
+	int8_t loaded[128];
+	for (int i = 0; i < 128; ++i) {
+		int value;
+		if(!(*stream >> value)) return false;
+		loaded[i] = value;
+		stream->ignore(1);
+	}
+	memcpy(curve, loaded, sizeof(loaded));
+	return true;
+}
 
 hid_device* open_steam_controller_hid(uint16_t pid) {
 	unsigned char buf[64];
@@ -137,35 +176,21 @@ bool SteamController_Open(SteamControllerInfos* controller){
 	}
 
 	//Load gain curves
-	std::ifstream file1,file2;
 	if (!noGainCurve) {
 		switch (controller->type) {
 			case ControllerType::Triton:
-				file1.open("gaincurve/Triton_Trackpads.txt");
-				file2.open("gaincurve/Triton_Rumble.txt");
-				if(!file1 || !file2) {
+				if(!loadGainCurve("gaincurve/Triton_Trackpads.txt", GAIN_CURVE_TRITON_TRACKPADS, gainCurveTr)
+					|| !loadGainCurve("gaincurve/Triton_Rumble.txt", GAIN_CURVE_TRITON_RUMBLE, gainCurveRb)) {
 					std::cout << "Could not open gain curve, defaulting to 0" << std::endl;
-					break;
-				}
-				for (int i = 0; i < 128; ++i) {
-					file1 >> gainCurve[i];
-					file2 >> gainCurveRb[i];
 				}
 				break;
 			case ControllerType::Jupiter:
-				file1.open("gaincurve/Jupiter.txt");
-				if(!file1) {
+				if(!loadGainCurve("gaincurve/Jupiter.txt", GAIN_CURVE_JUPITER, gainCurveDk)) {
 					std::cout << "Could not open gain curve, defaulting to 0" << std::endl;
-					break;
-				}
-				for (int i = 0; i < 128; ++i) {
-					file1 >> gainCurve[i];
 				}
 				break;
 		}
 	}
-	file1.close();
-	file2.close();
 
 	//If dev_handle is NULL, it's using HIDAPI so skip this
 	if(controller->dev_handle != NULL) {
@@ -265,7 +290,7 @@ int SteamHaptics_PlayNote(SteamControllerInfos* controller, int channel, int not
 		} else {
 			//Get frequency and gain needed depending on haptic
 			freq = (haptic > 2) ? midiFrequencyRb[note] : midiFrequencyTr[note];
-			gain = (haptic > 2) ? gainCurveRb[note] : gainCruveTr[note];
+			gain = (haptic > 2) ? gainCurveRb[note] : gainCurveTr[note];
 			dataBlob[0] = 0x83;
 			dataBlob[1] = haptic;
 			dataBlob[2] = ((directVel) ? (velocity * 255) / 127 - 128 : gain) + gainModifier[haptic];
@@ -381,7 +406,7 @@ void playSong(SteamControllerInfos* controller,const ParamsStruct params){
 		directVel = true;
     }
 	if (strstr(params.midiSong,"_dc")) {
-		std::cout << "THIS FILE MAY BE FOR A NEWER VERSION OF STEAM HAPTICS SINGER! Found \"_dv\" in file name, assuming direct velocity to gain control"
+		std::cout << "THIS FILE MAY BE FOR A NEWER VERSION OF STEAM HAPTICS SINGER! Found \"_dv\" in file name, assuming direct velocity to gain control" << std::endl;
 		directVel = true;
 	}
 

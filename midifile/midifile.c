@@ -1018,7 +1018,7 @@ static void save_midi_file(MidiFile_t midi_file, MidiFileIO_t io)
  * Public API
  */
 
-MidiFile_t MidiFile_load(char *filename)
+MidiFile_t MidiFile_load(const char *filename)
 {
 	FILE *in;
 	MidiFileIO_t io;
